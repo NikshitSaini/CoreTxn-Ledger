@@ -1,39 +1,47 @@
 const nodemailer = require('nodemailer');
 
-const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-        type: 'OAuth2',
-        user: process.env.EMAIL_USER,
-        clientId: process.env.CLIENT_ID,
-        clientSecret: process.env.CLIENT_SECRET,
-        refreshToken: process.env.REFRESH_TOKEN,
-    },
-});
+// Set to true or add ENABLE_EMAIL=true in .env when you want to enable emails
+const ENABLE_EMAIL = process.env.ENABLE_EMAIL === 'true';
 
-// Verify the connection configuration
-transporter.verify((error, success) => {
-    if (error) {
-        console.error('Error connecting to email server:', error);
-    } else {
-        console.log('Email server is ready to send messages');
-    }
-});
+let transporter = null;
 
+if (ENABLE_EMAIL) {
+    transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+            type: 'OAuth2',
+            user: process.env.EMAIL_USER,
+            clientId: process.env.CLIENT_ID,
+            clientSecret: process.env.CLIENT_SECRET,
+            refreshToken: process.env.REFRESH_TOKEN,
+        },
+    });
+
+    transporter.verify((error, success) => {
+        if (error) {
+            console.warn('⚠️ Email Service Warning: Google OAuth2 authentication failed (invalid_grant).');
+        } else {
+            console.log('Email server is ready to send messages');
+        }
+    });
+}
 
 // Function to send email
 const sendEmail = async (to, subject, text, html) => {
+    if (!ENABLE_EMAIL || !transporter) {
+        return; // Silently skip if email service is disabled
+    }
+
     try {
         const info = await transporter.sendMail({
-            from: `"Backend Ledger" <${process.env.EMAIL_USER}>`, // sender address
-            to, // list of receivers
-            subject, // Subject line
-            text, // plain text body
-            html, // html body
+            from: `"Backend Ledger" <${process.env.EMAIL_USER}>`,
+            to,
+            subject,
+            text,
+            html,
         });
 
         console.log('Message sent: %s', info.messageId);
-        console.log('Preview URL: %s', nodemailer.getTestMessageUrl(info));
     } catch (error) {
         console.error('Error sending email:', error);
     }
